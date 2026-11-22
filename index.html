@@ -279,6 +279,21 @@
   .ci.big { width: 34px; height: 34px; }
   .fsub { display: flex; align-items: center; justify-content: center; gap: 6px; }
   .chip[hidden], .mm[hidden] { display: none !important; }
+  #cb { gap: 8px; }
+  #island.cbtight #cb .mono { display: none; } /* тесно — у заряда остаются только кружочки */
+  #island.cbtight #cb { gap: 5px; }
+  .bchips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .bchips button { border: 0; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-family: inherit; cursor: pointer; color: var(--txt);
+    background: color-mix(in srgb, var(--txt) 9%, transparent); opacity: .65; transition: opacity .15s, background .15s; }
+  .bchips button:hover { opacity: .9; }
+  .bchips button.sel { opacity: 1; background: color-mix(in srgb, #34d27b 30%, transparent); box-shadow: inset 0 0 0 1px #34d27b; }
+  /* место под свечение сверху: без него верх свечения упирается в край окна и углы выглядят острыми */
+  #island { transition: width .55s cubic-bezier(.3,1.35,.5,1), height .55s cubic-bezier(.3,1.35,.5,1), border-radius .55s cubic-bezier(.3,1.35,.5,1), top .3s ease; }
+  body:not([data-bottom]):not([data-dock]) #island.glowing { top: 18px; }
+  /* по центру окно поднято на 12px над краем экрана, поэтому остров всегда на 18px — на экране это 6px, и свечению хватает места */
+  body[data-ctr] #island { top: 18px; }
+  body[data-ctr] #hint { top: 22px; }
+  #cb .dbi { color: var(--txt); font-size: 12px; }
   .eq { display: flex; align-items: center; gap: 2px; height: 16px; flex: none; }
   .eq i { width: 3px; height: 100%; border-radius: 2px; background: var(--txt); animation: eq .9s ease-in-out infinite; transform: scaleY(.3); }
   .eq i:nth-child(2) { animation-delay: -.25s; }
@@ -328,6 +343,23 @@
   .wt b { font-size: 22px; font-weight: 600; line-height: 1.1; }
   .wt span { font-size: 12px; opacity: .65; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
   .wt .bat { font-size: 11.5px; opacity: .55; }
+  /* заряд беспроводных устройств рядом с батареей ПК */
+  .batl { display: flex; align-items: center; gap: 8px; }
+  .dbat { display: flex; align-items: center; gap: 7px; }
+  .dbat:empty { display: none; }
+  .dbi { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: color-mix(in srgb, var(--txt) 80%, transparent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dbi svg { width: 13px; height: 13px; display: block; }
+  /* кружочек заряда: кольцо вокруг значка устройства */
+  .bring { position: relative; width: 22px; height: 22px; flex: none; display: grid; place-items: center; }
+  .bring svg.rg { position: absolute; inset: 0; width: 22px; height: 22px; transform: rotate(-90deg); }
+  .bring svg.rg circle { fill: none; stroke-width: 2.4; }
+  .bring svg.rg .bg { stroke: color-mix(in srgb, var(--txt) 18%, transparent); }
+  .bring svg.rg .fg { stroke-linecap: round; transition: stroke-dashoffset .4s; }
+  .bring svg.di { width: 11px !important; height: 11px !important; position: relative; }
+  #cb .bring { width: 20px; height: 20px; }
+  #cb .bring svg.rg { width: 20px; height: 20px; }
+  #cb .bring svg.di { width: 10px !important; height: 10px !important; }
+  .dbi.low { color: #ff5a5f; }
 
   .appc { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 14px; background: color-mix(in srgb, var(--txt) 7%, transparent); flex: none; }
   .appc[hidden] { display: none !important; }
@@ -367,6 +399,20 @@
   .vrow .vs::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--txt); margin-top: -4px; }
   .vrow .vp { width: 38px; text-align: right; flex: none; }
   .ctl .plb { right: 38px; }
+  /* Громкость: кнопка-динамик рядом со списком, при наведении выезжает ползунок */
+  .ctl .volw { right: 74px; width: 24px; height: 24px; display: grid; place-items: center; z-index: 5; }
+  .ctl .volw:hover { transform: translateY(-50%); }
+  .ctl .volw > button { width: 24px; height: 24px; }
+  .volic { display: block; width: 20px; height: 20px; color: var(--txt); pointer-events: none; }
+  .volic svg { width: 100%; height: 100%; display: block; }
+  .volpop { position: absolute; right: -6px; bottom: 30px; width: 190px; height: 38px; padding: 0 12px; border-radius: 14px; display: flex; align-items: center; gap: 8px;
+    background: color-mix(in srgb, var(--txt) 14%, var(--ibg, #000)); box-shadow: 0 8px 22px rgba(0,0,0,.45);
+    opacity: 0; transform: translateY(6px) scale(.96); pointer-events: none; transition: opacity .15s, transform .15s; }
+  /* мостик, чтобы курсор не «терял» ползунок, пока едет от кнопки вверх */
+  .volpop::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; }
+  .volw:hover .volpop, .volw.open .volpop { opacity: 1; transform: none; pointer-events: auto; }
+  .volpop .crg { flex: 1; min-width: 0; }
+  .volpop .cval { width: 34px; }
   .ctl .favl { left: 38px; opacity: .8; }
   .ctl .favl.on { opacity: 1; }
   .ctl .favl .plg { font-size: 22px; line-height: 1; color: var(--txt); }
@@ -631,6 +677,9 @@
   .sw2::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--txt); transition: transform .2s; }
   .sw2.on { background: #34d27b; }
   .sw2.on::after { transform: translateX(16px); background: #fff; }
+  .sw2.sm { width: 28px; height: 16px; }
+  .sw2.sm::after { width: 12px; height: 12px; }
+  .sw2.sm.on::after { transform: translateX(12px); }
   :root { --txt: #ffffff; --inv: #000000; }
   .dsec { display: flex; flex-direction: column; gap: 6px; flex: none; }
   .dl { font-size: 11.5px; opacity: .6; }
@@ -666,6 +715,7 @@
   <div class="layer multi">
     <div class="mm" id="mm"><div class="cv sm" id="cvs"></div><span class="mt" id="mc2">Музыка</span><span class="eq"><i></i><i></i><i></i><i></i></span></div>
     <div class="chip" id="cclk"><span class="mono" id="icm">00:00</span><span class="dlr" id="dlr2" hidden><svg viewBox="0 0 20 20"><circle class="bg" cx="10" cy="10" r="7.5"/><circle class="fg" cx="10" cy="10" r="7.5"/><path class="ar" d="M10 6.3v6.2M7.4 10 10 12.6 12.6 10"/><path class="ok" d="M6.6 10.2l2.3 2.3 4.6-4.9"/></svg></span><span class="mono dlsz" id="dlsz" hidden></span></div>
+    <div class="chip" id="cb" hidden></div>
     <div class="chip warn" id="ct"><svg class="ci" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 8V4.6"/></svg><span class="mono" id="tc">25:00</span></div>
     <div class="chip" id="cs"><svg class="ci" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="9" r="5"/><path d="M8 9V6.2M6.2 1.8h3.6"/></svg><span class="mono" id="csv">00:00</span></div>
     <div class="chip" id="cr" style="color:var(--txt)"><svg class="ci" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.5h9l-1.2-1.6V7a3.3 3.3 0 0 0-6.6 0v2.9zM6.6 13.4h2.8"/></svg><span class="mono" id="crv">30 мин</span></div>
@@ -713,7 +763,7 @@
         <div><div class="big" id="bt">00:00</div><div class="date" id="bd"></div></div>
         <div class="wx">
           <div class="wi" id="wi"></div>
-          <div class="wt"><b id="wtmp">…</b><span id="wd"></span><span class="bat" id="bat"></span></div>
+          <div class="wt"><b id="wtmp">…</b><span id="wd"></span><div class="batl"><div class="dbat" id="dbat"></div><span class="bat" id="bat"></span></div></div>
         </div>
       </div>
       <div class="appc" id="appc" data-widget="app" hidden>
@@ -739,6 +789,7 @@
             <button class="sk" data-m="prev" title="Предыдущий трек"><span class="ic" data-ic="prev"></span></button>
             <button class="pp" id="mpp" data-m="toggle" title="Пауза / играть"><span class="ppc" id="mppi"><svg viewBox="0 0 24 24"><path id="mppp" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.4z"/></svg></span></button>
             <button class="sk" data-m="next" title="Следующий трек"><span class="ic" data-ic="next"></span></button>
+            <div class="side volw" id="volW"><button id="volBtn" title="Громкость"><span class="volic" id="volIc"></span></button><div class="volpop" id="volPop"><input type="range" class="crg" id="volRg" min="0" max="100" step="1" value="50"><b class="cval" id="volV">50%</b></div></div>
             <button class="side plb" id="plBtn" title="Любимые треки"><span class="plg">☰</span></button>
             <button class="side r" id="rep" title="Повтор"><span class="ic" id="repi" data-ic="repeat"></span></button>
           </div>
@@ -924,10 +975,15 @@
       </div>
       <div class="dsec">
         <div class="drow" style="justify-content:space-between"><span class="dl" id="posLbl">Положение</span><div class="dseg" id="posseg"><button data-pos="left">Слева</button><button data-pos="center">Центр</button><button data-pos="right">Справа</button><button data-pos="bottom" title="На панели задач — раскрывается вверх">Снизу</button></div></div>
+        <div class="drow" id="monRow" style="justify-content:space-between;display:none"><span class="dl" id="monLbl">Монитор</span><div class="dseg" id="monseg"></div></div>
         <div class="drow" id="dragRow" style="gap:8px;cursor:move"><span class="dgrip">⠿⠿</span><span class="dl" id="dragLbl" style="opacity:.8">Перетащи сюда, чтобы поставить остров куда хочешь</span></div>
+        <div class="crow"><span id="cEcoLbl" style="width:auto;flex:1" title="Меньше оперативной памяти: без видеоускорения и с более редкими проверками. Эффекты (волна, трава) могут идти чуть менее плавно. Остров перезапустится.">🪶 Экономия памяти (остров перезапустится)</span><button class="sw2" id="cEco" role="switch" aria-checked="false"></button></div>
+        <div class="crow"><span id="cLockLbl" style="width:auto;flex:1">🔒 Закрепить остров — не сдвигать мышкой случайно</span><button class="sw2" id="cLock" role="switch" aria-checked="false"></button></div>
       </div>
       <div class="dsec">
         <div class="crow"><span id="cClipLbl" style="width:auto;flex:1">📋 Показывать на острове, что скопировал</span><button class="sw2" id="cClip" role="switch" aria-checked="true"></button></div>
+        <span class="dl" id="cBatLbl">🔋 Заряд на свёрнутом острове — выбери, что показывать</span>
+        <div class="bchips" id="cBatSel"><button data-bt="laptop">💻 Ноутбук</button><button data-bt="headset">🎧 Наушники</button><button data-bt="mouse">🖱 Мышка</button><button data-bt="keyboard">⌨️ Клавиатура</button><button data-bt="gamepad">🎮 Геймпад</button><button data-bt="speaker">🔊 Колонка</button></div>
         <span class="dl" id="greetLbl">Своё приветствие</span>
         <div class="drow"><input type="text" id="greetInput" maxlength="60" placeholder="Напр.: Привет, босс! 👋" style="flex:1;min-width:0;background:color-mix(in srgb, var(--txt) 9%, transparent);border:0;border-radius:10px;padding:7px 10px;color:var(--txt);font-size:12.5px"><button class="b sm" id="greetReset">Авто</button></div>
       </div>
@@ -1408,6 +1464,7 @@
     var fw = $('fxWaveHLbl'); if (fw && fw.firstChild) fw.firstChild.nodeValue = (li ? 'Height ' : 'Высота ');
     var fs = $('fxSensLbl'); if (fs && fs.firstChild) fs.firstChild.nodeValue = (li ? 'Sensitivity ' : 'Чувствит. ');
     setTtl('tabGame', 'tabGameTitle'); var lgm = $('tabGame') && $('tabGame').querySelector('.lbl'); if (lgm) lgm.textContent = t('tabGame');
+    if (LANG === 'en') { if ($('cEcoLbl')) { $('cEcoLbl').textContent = '🪶 Memory saver (the island restarts)'; $('cEcoLbl').title = 'Less RAM: no GPU acceleration and fewer background checks. Effects may be a bit less smooth.'; } if ($('cBatLbl')) $('cBatLbl').textContent = '🔋 Battery on the collapsed island — pick what to show'; var BTN = { laptop: '💻 Laptop', headset: '🎧 Headphones', mouse: '🖱 Mouse', keyboard: '⌨️ Keyboard', gamepad: '🎮 Gamepad', speaker: '🔊 Speaker' }; qAll('[data-bt]').forEach(function (b) { b.textContent = BTN[b.dataset.bt] || b.textContent; }); if ($('cLockLbl')) $('cLockLbl').textContent = '🔒 Lock the island — don\'t move it by accident'; }
     setTxt('gmTitle', 'gmTitle'); setTxt('gmSub', 'gmSub'); setTtl('gmSw', 'gmSwTitle'); setTxt('gmSkinLbl', 'gmSkinLbl');
     setTxt('gsRed', 'gsRed'); setTxt('gsDef', 'gsDef'); setTxt('gsNeon', 'gsNeon'); setTxt('gmTodayLbl', 'gmTodayLbl'); setTxt('gmNote', 'gmNote');
     try { renderGamePane(); } catch (e) {}
@@ -1460,7 +1517,7 @@
     if (over || pinned || dragging || typing) return 'full';
     if (popup) return 'pop';
     if (G && G.active && GS && GS.gameMode) return 'game';
-    if (CALL.on || T.running || T.done || S.running || F.on || remNow() || (M.ok && M.status === 'Playing')) return 'multi';
+    if (CALL.on || T.running || T.done || S.running || F.on || remNow() || (M.ok && M.status === 'Playing') || batChipOn()) return 'multi';
     return 'idle';
   }
 
@@ -2300,12 +2357,13 @@
 
   /* ---------- Кастомизация: позиция, размер, своё приветствие, порядок вкладок ---------- */
   var TAB_LABEL = { home: 'Главная', timer: 'Таймер', focus: 'Не беспокоить', day: 'Итоги', apps: 'Программы', notes: 'Заметки', game: 'Игра', design: 'Дизайн', custom: 'Кастом' };
+  var TABS_KEEP = ['home', 'custom'];
   var HOME_WIDGET_LABEL = { clock: 'Часы и погода', app: 'Текущее приложение', media: 'Плеер' };
   var HOME_WIDGET_EL = { clock: 'hwClock', app: 'appc', media: 'hwMedia' };
   var SIZE_SCALE = { small: 0.85, medium: 1, large: 1.15 };
   var C = {
     position: 'center', size: 'medium', greeting: '',
-    tabOrder: ['home', 'timer', 'focus', 'day', 'apps', 'notes', 'game', 'design', 'custom'],
+    tabOrder: ['home', 'timer', 'focus', 'day', 'apps', 'notes', 'game', 'design', 'custom'], tabHidden: [], dragLock: false,
     homeOrder: ['clock', 'app', 'media'], homeHidden: [],
     scale: null, radius: 18, outline: false, shadow: 45, font: 'system', clip: true
   };
@@ -2317,6 +2375,7 @@
   function applyDock() {
     if (C.position === 'left' || C.position === 'right') { island.dataset.dock = C.position; document.body.dataset.dock = C.position; }
     else { delete island.dataset.dock; delete document.body.dataset.dock; }
+    if (C.position === 'center') document.body.dataset.ctr = '1'; else delete document.body.dataset.ctr;
     if (C.position === 'bottom') { island.dataset.bottom = '1'; document.body.dataset.bottom = '1'; }
     else { delete island.dataset.bottom; delete document.body.dataset.bottom; }
     try { draw(); } catch (e) {}
@@ -2339,7 +2398,7 @@
     sc.value = Math.round(curScale() * 100); $('cScaleV').textContent = sc.value + '%'; setFill(sc);
     $('cRad').value = C.radius; $('cRadV').textContent = C.radius; setFill($('cRad'));
     $('cShadow').value = C.shadow; $('cShadowV').textContent = C.shadow + '%'; setFill($('cShadow'));
-    swDraw('cOutline', C.outline); swDraw('cClip', C.clip !== false);
+    swDraw('cOutline', C.outline); swDraw('cClip', C.clip !== false); swDraw('cLock', !!C.dragLock); qAll('[data-bt]').forEach(function (b) { b.classList.toggle('sel', (C.batShow || []).indexOf(b.dataset.bt) >= 0); });
     qAll('[data-font]').forEach(function (b) { b.classList.toggle('sel', b.dataset.font === C.font); });
     qAll('.cpb').forEach(function (b) { b.classList.toggle('sel', b.dataset.cp === C.preset); });
     var tm = new Date(); if ($('cpTime')) $('cpTime').textContent = String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0');
@@ -2350,8 +2409,9 @@
     if (!wrap) return;
     C.tabOrder.forEach(function (id) {
       var el = wrap.querySelector('[data-tab="' + id + '"]');
-      if (el) wrap.appendChild(el);
+      if (el) { wrap.appendChild(el); el.style.display = (C.tabHidden || []).indexOf(id) >= 0 ? 'none' : ''; }
     });
+    if ((C.tabHidden || []).indexOf(tab) >= 0) setTab('home');
   }
   // Перетаскивание мышкой: зажми строку и тяни — остальные раздвигаются, отпусти — порядок сохранится.
   function makeSortable(wrap, list, labelOf, onDone, extra) {
@@ -2398,6 +2458,19 @@
     var wrap = $('torder'); if (!wrap) return;
     makeSortable(wrap, C.tabOrder, function (id) { return t('tab_' + id) !== 'tab_' + id ? t('tab_' + id) : (TAB_LABEL[id] || id); }, function (ord) {
       C.tabOrder = ord; applyTabOrder(); renderTorder(); saveC();
+    }, function (row, id, lbl) {
+      if (TABS_KEEP.indexOf(id) >= 0) return; // «Главную» и «Кастом» не выключить
+      var hidden = (C.tabHidden || []).indexOf(id) >= 0;
+      if (hidden) lbl.style.opacity = '.45';
+      var sw = document.createElement('button'); sw.className = 'sw2 sm' + (hidden ? '' : ' on');
+      sw.title = hidden ? (LANG === 'en' ? 'Show tab' : 'Включить вкладку') : (LANG === 'en' ? 'Hide tab' : 'Выключить вкладку');
+      sw.addEventListener('click', function () {
+        C.tabHidden = C.tabHidden || [];
+        var k = C.tabHidden.indexOf(id);
+        if (k >= 0) C.tabHidden.splice(k, 1); else C.tabHidden.push(id);
+        applyTabOrder(); renderTorder(); saveC();
+      });
+      row.appendChild(sw);
     });
   }
   function moveTab(i, dir) {
@@ -2453,6 +2526,14 @@
     $('cShadow').addEventListener('input', function () { C.shadow = +this.value; lookChanged(); });
     $('cOutline').addEventListener('click', function () { C.outline = !C.outline; lookChanged(); });
     $('cClip').addEventListener('click', function () { C.clip = C.clip === false; lookChanged(true); });
+    $('cLock').addEventListener('click', function () { C.dragLock = !C.dragLock; lookChanged(true); });
+    if (window.api.ecoGet) window.api.ecoGet().then(function (on) { ECO = !!on; swDraw('cEco', ECO); }).catch(function () {});
+    $('cEco').addEventListener('click', function () {
+      var on = !$('cEco').classList.contains('on'); swDraw('cEco', on);
+      try { showPopup(on ? (LANG === 'en' ? '🪶 Memory saver on — restarting…' : '🪶 Экономия памяти включена — перезапускаю…') : (LANG === 'en' ? 'Memory saver off — restarting…' : 'Экономия памяти выключена — перезапускаю…'), 1500, true); } catch (e) {}
+      window.api.ecoSet(on);
+    });
+    qAll('[data-bt]').forEach(function (b) { b.addEventListener('click', function () { C.batShow = C.batShow || []; var k = C.batShow.indexOf(b.dataset.bt); if (k >= 0) C.batShow.splice(k, 1); else C.batShow.push(b.dataset.bt); lookChanged(true); drawCB(); }); });
     qAll('[data-font]').forEach(function (b) { b.addEventListener('click', function () { C.font = b.dataset.font; lookChanged(); }); });
   }
   // Готовые стили: цвет и прозрачность из «Дизайна» + форма из «Кастома» одним нажатием
@@ -2555,6 +2636,8 @@
       if (typeof r.radius === 'number') C.radius = r.radius;
       if (typeof r.shadow === 'number') C.shadow = r.shadow;
       C.outline = r.outline === true; C.clip = r.clip !== false;
+      C.dragLock = r.dragLock === true; C.batShow = Array.isArray(r.batShow) ? r.batShow.slice() : []; try { drawCB(); } catch (e) {}
+      C.tabHidden = Array.isArray(r.tabHidden) ? r.tabHidden.filter(function (id) { return TAB_LABEL.hasOwnProperty(id) && TABS_KEEP.indexOf(id) < 0; }) : [];
       if (r.font) C.font = r.font;
       if (typeof r.preset === 'string') C.preset = r.preset;
     }
@@ -2562,6 +2645,78 @@
     renderPosSeg(); renderSizeSeg(); applyScale(); applyTabOrder(); renderTorder(); applyHomeOrder(); renderHomeOrder();
     if ($('greetInput')) $('greetInput').value = C.greeting || '';
   }
+
+
+
+  // ---- Громкость системы: кнопка-динамик в плеере, при наведении — ползунок ----
+  (function () {
+    var w = $('volW'), btn = $('volBtn'), rg = $('volRg'), val = $('volV'), ic = $('volIc');
+    if (!w || !rg) return;
+    var cur = 50, muted = false, touched = 0, sendT = null, pollT = null, closeT = null;
+    function icon() {
+      var lvl = muted || cur === 0 ? 0 : cur < 35 ? 1 : cur < 70 ? 2 : 3;
+      ic.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h2.2L8 3.3v9.4L4.7 10H2.5z" fill="currentColor"/>' +
+        (lvl === 0 ? '<path d="M10.5 6l3.5 4M14 6l-3.5 4"/>' : '<path d="M10.4 6.2a2.6 2.6 0 0 1 0 3.6"/>' + (lvl > 1 ? '<path d="M11.9 4.6a4.9 4.9 0 0 1 0 6.8"/>' : '') + (lvl > 2 ? '<path d="M13.4 3.1a7 7 0 0 1 0 9.8"/>' : '')) + '</svg>';
+      btn.title = (LANG === 'en' ? 'Volume' : 'Громкость') + ': ' + (muted ? (LANG === 'en' ? 'muted' : 'без звука') : cur + '%');
+    }
+    function draw() { if (Date.now() - touched > 1200) { rg.value = cur; } setFill(rg); val.textContent = rg.value + '%'; icon(); }
+    function apply(d) { if (!d || typeof d.master !== 'number' || d.master < 0) return; cur = d.master; muted = !!d.mute; draw(); }
+    function load() {
+      if (!window.api.volMaster) return;
+      window.api.volMaster().then(function (d) {
+        if (d && typeof d.master === 'number') return apply(d);
+        // запасной путь — старый скрипт громкости
+        window.api.vol('get').then(function (n) { if (n >= 0) apply({ master: n, mute: false }); }).catch(function () {});
+      }).catch(function () {});
+    }
+    function send(v) {
+      if (window.api.mixSet) window.api.mixSet('__master', v); else window.api.vol('set', v);
+    }
+    rg.addEventListener('input', function () {
+      touched = Date.now(); cur = Number(rg.value); if (cur > 0) muted = false;
+      val.textContent = cur + '%'; setFill(rg); icon();
+      if (sendT) return;
+      sendT = setTimeout(function () { sendT = null; send(Number(rg.value)); }, 50);
+    });
+    rg.addEventListener('change', function () { touched = Date.now(); send(Number(rg.value)); });
+    // клик по динамику — выключить/включить звук
+    btn.addEventListener('click', function () {
+      muted = !muted; touched = Date.now(); icon();
+      if (window.api.mixMute) window.api.mixMute('__master', muted);
+    });
+    // колёсико над кнопкой или ползунком — ±2%
+    w.addEventListener('wheel', function (e) {
+      e.preventDefault(); touched = Date.now();
+      cur = Math.max(0, Math.min(100, cur + (e.deltaY < 0 ? 2 : -2))); if (cur > 0) muted = false;
+      rg.value = cur; draw(); send(cur);
+    }, { passive: false });
+    w.addEventListener('mouseenter', function () { clearTimeout(closeT); w.classList.add('open'); load(); clearInterval(pollT); pollT = setInterval(load, 2000); });
+    w.addEventListener('mouseleave', function () { clearTimeout(closeT); closeT = setTimeout(function () { w.classList.remove('open'); }, 350); clearInterval(pollT); pollT = null; });
+    icon(); load();
+  })();
+  // ---- Выбор монитора (если их больше одного) ----
+  function renderMonitors() {
+    if (!window.api.displaysList) return;
+    window.api.displaysList().then(function (list) {
+      var row = document.getElementById('monRow'), seg = document.getElementById('monseg');
+      if (!row || !seg) return;
+      list = Array.isArray(list) ? list : [];
+      row.style.display = list.length ? '' : 'none';
+      seg.innerHTML = '';
+      list.forEach(function (d) {
+        var b = document.createElement('button');
+        b.textContent = (LANG === 'en' ? 'Monitor ' : 'Монитор ') + d.n + (d.primary && list.length > 1 ? (LANG === 'en' ? ' · main' : ' · основной') : '');
+        b.title = d.w + '×' + d.h;
+        if (d.current) b.classList.add('sel');
+        b.addEventListener('click', function () { window.api.displaySet(d.id).then(function (r) { if (r) applyCFromServer(r); renderMonitors(); }); });
+        seg.appendChild(b);
+      });
+      var lbl = document.getElementById('monLbl'); if (lbl) lbl.textContent = LANG === 'en' ? 'Screen' : 'Экран';
+      if (list.length === 1) { row.title = LANG === 'en' ? 'Only one monitor is connected right now. Connect a second one and it will appear here.' : 'Сейчас подключён один монитор. Подключи второй — он появится здесь.'; }
+    }).catch(function () {});
+  }
+  renderMonitors();
+  document.addEventListener('click', function (e) { var t = e.target && e.target.closest && e.target.closest('[data-tab="custom"]'); if (t) setTimeout(renderMonitors, 50); }, true);
   window.api.customLoad().then(applyCFromServer).catch(function () { renderPosSeg(); renderSizeSeg(); applyScale(); renderTorder(); applyHomeOrder(); renderHomeOrder(); });
   if ($('customReset')) $('customReset').addEventListener('click', function () {
     window.api.customReset().then(applyCFromServer).catch(function () {});
@@ -2585,6 +2740,7 @@
     island.addEventListener('mousedown', function (e) {
       // Не мешаем обычным кликам по кнопкам, вкладкам и полям ввода внутри развёрнутого острова.
       if (e.target.closest && e.target.closest('button, input, a, textarea, select, [contenteditable]')) return;
+      if (C.dragLock) return; // остров закреплён — двигать можно только за ручку во вкладке «Кастом»
       onDown(e);
     });
     document.addEventListener('mousemove', function (e) {
@@ -2937,6 +3093,7 @@
   function lyrMeasure(txt) {
     try {
       if (!lyrCv) lyrCv = document.createElement('canvas').getContext('2d');
+      var dw = domTextW(txt); if (dw) return dw + 4;
       var cs = getComputedStyle($('mc2'));
       lyrCv.font = '600 13px ' + (cs.fontFamily || 'sans-serif'); // как у строки в одну линию
       return Math.ceil(lyrCv.measureText(txt).width) + 4;
@@ -2974,7 +3131,7 @@
     var pr = Math.max(0, Math.min(1, curPos() / M.dur));
     return Math.round(110 + (330 - 110) * pr);
   }
-  function fxPulseOff() { if (fxPulseOn) { fxPulseOn = false; fxPulse = 0; island.style.removeProperty('--ipulse'); island.style.boxShadow = ''; island.style.filter = ''; } }
+  function fxPulseOff() { island.classList.remove('glowing'); if (fxPulseOn) { fxPulseOn = false; fxPulse = 0; island.style.removeProperty('--ipulse'); island.style.boxShadow = ''; island.style.filter = ''; } }
   // Остров зависит от музыки: на басах чуть «подпрыгивает» и светится цветом эффекта
   function fxPulseStep(tm, md) {
     var playing = M.ok && M.status === 'Playing';
@@ -2984,6 +3141,7 @@
     var tg = Math.min(1, bass * 0.7 + fxLevel * 0.9);
     fxPulse += (tg - fxPulse) * (tg > fxPulse ? 0.55 : 0.14);
     fxPulseOn = true;
+    island.classList.add('glowing');
     island.style.setProperty('--ipulse', (1 + fxPulse * 0.07).toFixed(3));
     var c = FX.wave.on ? fxWaveColor(0.5, tm) : [125, 70, 50];
     // свечение повторяет скруглённую форму острова (drop-shadow), и не такое большое, чтобы не упираться в край окна
@@ -3259,6 +3417,20 @@
   setInterval(updateInfo, 2000);
 
   /* ---------- отрисовка ---------- */
+  // ширина текста по его настоящему шрифту (без влияния flex-растяжения элемента)
+  var _twc = null;
+  // меряем настоящим текстом в той же строке острова (canvas с некоторыми шрифтами, например Bahnschrift, ошибается)
+  function domTextW(txt) {
+    try {
+      var mm = $('mm'); if (!mm) return 0;
+      var m = $('mtMeas');
+      if (!m) { m = document.createElement('span'); m.id = 'mtMeas'; m.className = 'mt'; m.setAttribute('aria-hidden', 'true');
+        m.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;flex:none;width:auto;max-width:none;overflow:visible;left:-9999px;top:0;display:inline-block'; mm.appendChild(m); }
+      m.textContent = txt;
+      return Math.ceil(m.getBoundingClientRect().width / (((C && curScale()) || 1) * (parseFloat(island.style.getPropertyValue('--ipulse')) || 1)));
+    } catch (e) { return 0; }
+  }
+  function textW(el) { return domTextW(el.textContent || ''); }
   function draw() {
     var d = new Date();
     var hm = p2(d.getHours()) + ':' + p2(d.getMinutes());
@@ -3310,26 +3482,43 @@
     var showT = T.running || T.done, showS = S.running, showF = F.on;
     $('mm').hidden = !music;
     var rem = remNow(), showR = !!rem;
+    $('cb').hidden = !batChipOn() || CALL.on;
     $('ct').hidden = !showT; $('cs').hidden = !showS; $('cf').hidden = !showF; $('cr').hidden = !showR; $('cc').hidden = !CALL.on; $('cclk').hidden = CALL.on;
     if (CALL.on) { var cs0 = Math.max(0, Math.floor((Date.now() - CALL.start) / 1000)); var cw = CALL.who || CALL.app; if (cw.length > 11) cw = cw.slice(0, 10) + '…'; var ccHas = !!M.cover && M.ok; $('ccCv').hidden = !ccHas; if (ccHas) { $('ccCv').style.backgroundImage = 'url("' + M.cover + '")'; $('ccCv').classList.add('has'); }
       $('ccIc').style.webkitMaskImage = 'url("' + IC_PHONE + '")'; $('ccv').textContent = t('callLabel') + cw + ' · ' + (cs0 >= 3600 ? fmtH(cs0) : fmt(cs0)); }
     if (rem) $('crv').textContent = rem.label;
     $('csv').textContent = swFmt(swMs()).replace(/\.\d$/, '');
+    // меряем заряд в полном виде (с процентами): иначе остров каждый кадр прыгает между «с %» и «без %»
+    island.classList.remove('cbtight');
     var wsum = 0, wn = 0;
-    ['cclk', 'cr', 'ct', 'cs', 'cc', 'cf'].forEach(function (id) { var el = $(id); if (!el.hidden) { wsum += el.offsetWidth; wn++; } });
+    ['cclk', 'cb', 'cr', 'ct', 'cs', 'cc', 'cf'].forEach(function (id) { var el = $(id); if (!el.hidden) { wsum += el.offsetWidth; wn++; } });
     // строка текста песни: ширина острова под всю строку
     var lyrTxt = music && lyOn() && FX.lyrics.mini !== false && LY.miniTxt ? LY.miniTxt : '';
     var musW = 200, lyrTW = 0;
     if (lyrTxt) { lyrTW = lyrMeasure(lyrTxt); musW = 28 + 10 + lyrTW + 10 + 26; }
+    // короткое название — музыке нужно меньше места, и остальное (заряд, таймеры) влезает целиком
+    else if (music) { var mtE = $('mc2'), mtw = mtE ? textW(mtE) : 0; if (mtw) musW = Math.min(200, 28 + 10 + mtw + 12 + 26); }
     if (music) { wsum += musW; wn++; }
     // не шире окна острова: иначе края обрезаются и остров «ломается» при наведении (лишнее ужимает название трека)
     // при свечении оставляем запас по краям окна, иначе свечение обрезается и углы выглядят острыми
     var glowPad = FX && FX.pulse === true && (FX.grass.on || FX.wave.on) ? 28 : 0;
-    var maxW = Math.max(200, Math.floor(((window.innerWidth || 440) - 16 - glowPad) / ((C && curScale()) || 1) / (glowPad ? 1.07 : 1)));
+    // запас по краям окна под тень/свечение: иначе края острова упираются в окно и углы становятся острыми
+    var maxW = Math.max(200, Math.floor(((window.innerWidth || 440) - 32 - glowPad) / ((C && curScale()) || 1) / (glowPad ? 1.07 : 1)));
     var wRaw = 28 + wsum + 12 * Math.max(0, wn - 1) + 16;
-    island.classList.toggle('mtight', music && wRaw > maxW && !lyrTxt); // тесно — у музыки остаются обложка и «эквалайзер», без названия
+    // слишком много всего: у заряда убираем проценты (остаются кружочки), а если и так не влезает — прячем заряд
+    var cbEl = $('cb');
+    if (!cbEl.hidden && wRaw > maxW) {
+      var w0 = cbEl.offsetWidth; island.classList.add('cbtight');
+      var w1 = cbEl.offsetWidth; wsum -= (w0 - w1); wRaw -= (w0 - w1);
+      // название трека может ужаться до ~150px (с «…») — прячем заряд, только если и так не влезает
+      var musSlack = music && !lyrTxt ? musW - 150 : 0;
+      if (wRaw - musSlack > maxW) { cbEl.hidden = true; island.classList.remove('cbtight'); wsum -= w1; wn--; wRaw -= w1 + 12; }
+    }
+    // тесно — у музыки остаются обложка и «эквалайзер», без названия; но пока название влезает хотя бы в ~150px — показываем его с «…»
+    var mTight = music && !lyrTxt && wRaw - (musW - 150) > maxW;
+    island.classList.toggle('mtight', mTight);
     var w = Math.min(wRaw, 470, maxW);
-    if (music && wRaw > maxW && !lyrTxt) w = Math.min(w, wRaw - 200 + 80);
+    if (mTight) w = Math.min(w, wRaw - 200 + 80);
     // переносим строку только если она реально не влезает по ширине; высоту меряем по настоящему тексту
     var lyrWrap = false;
     if (lyrTxt && md === 'multi') {
@@ -3343,7 +3532,7 @@
     island.classList.toggle('lyrwrap', lyrWrap);
     w = Math.max(w, 120);
     var first = true;
-    ['cclk', 'cr', 'ct', 'cs', 'cc', 'cf'].forEach(function (id) {
+    ['cclk', 'cb', 'cr', 'ct', 'cs', 'cc', 'cf'].forEach(function (id) {
       var el = $(id), vis = !el.hidden;
       el.style.borderLeft = (vis && first && !music) ? 'none' : '';
       el.style.paddingLeft = (vis && first && !music) ? '0' : '';
@@ -3460,10 +3649,76 @@
     pinned = true; syncMouse();
   });
 
+
+  // ---- Заряд беспроводных устройств: наушники, мышки, клавиатуры, геймпады ----
+  var DBAT = [], LAPTOP = null, ECO = false;
+  // что показать на свёрнутом острове: только выбранные в «Кастоме» виды устройств (до трёх)
+  function islandBat() {
+    var sel = (C && C.batShow) || [], out = [];
+    if (LAPTOP && sel.indexOf('laptop') >= 0) out.push(LAPTOP);
+    DBAT.forEach(function (d) { if (sel.indexOf(d.type) >= 0) out.push(d); });
+    return out.slice(0, 3);
+  }
+  function batChipOn() { return islandBat().length > 0; }
+  var BAT_IC = {
+      laptop: '<rect x="3" y="3.5" width="10" height="7" rx="1.2"/><path d="M1.5 12.5h13"/>',
+      headset: '<path d="M2.5 9.5V8a5.5 5.5 0 0 1 11 0v1.5"/><rect x="2" y="9" width="3" height="4.5" rx="1.2" fill="currentColor"/><rect x="11" y="9" width="3" height="4.5" rx="1.2" fill="currentColor"/>',
+      mouse: '<rect x="4" y="1.8" width="8" height="12.4" rx="4"/><path d="M8 1.8v4"/>',
+      keyboard: '<rect x="1.5" y="4" width="13" height="8" rx="1.6"/><path d="M4 6.6h.01M6.5 6.6h.01M9 6.6h.01M11.5 6.6h.01M4.8 9.4h6.4"/>',
+      gamepad: '<path d="M4.6 4.5h6.8a3.3 3.3 0 0 1 3.2 4l-.6 2.7a1.6 1.6 0 0 1-2.8.6L10 10.3H6l-1.2 1.5a1.6 1.6 0 0 1-2.8-.6l-.6-2.7a3.3 3.3 0 0 1 3.2-4z"/>',
+      speaker: '<rect x="3.5" y="1.8" width="9" height="12.4" rx="2"/><circle cx="8" cy="9.6" r="2.3"/><path d="M8 4.6h.01"/>',
+      pen: '<path d="M11.5 2.5l2 2-8 8-2.8.8.8-2.8z"/>'
+  };
+  // кольцо заряда: зелёное, жёлтое при ≤50%, красное при ≤20%
+  function batRing(d) {
+    var IC = BAT_IC;
+      var C0 = 2 * Math.PI * 9, off = C0 * (1 - Math.max(0, Math.min(100, d.pct)) / 100);
+      var col = d.pct <= 20 ? '#ff5a5f' : d.pct <= 50 ? '#ffc53d' : '#34d27b';
+      return '<span class="bring"><svg class="rg" viewBox="0 0 22 22"><circle class="bg" cx="11" cy="11" r="9"/><circle class="fg" cx="11" cy="11" r="9" stroke="' + col + '" stroke-dasharray="' + C0.toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '"/></svg>' +
+        '<svg class="di" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (IC[d.type] || IC.headset) + '</svg></span>';
+  }
+  function drawCB() {
+    var cb = $('cb'); if (!cb) return;
+    cb.innerHTML = islandBat().map(function (d) {
+      return '<span class="dbi' + (d.pct <= 20 && !d.charging ? ' low' : '') + '" title="' + String(d.name).replace(/"/g, '&quot;') + ' — ' + d.pct + '%' + (d.charging ? ' ⚡' : '') + '">' + batRing(d) + '<span class="mono">' + d.pct + '%</span></span>';
+    }).join('');
+    try { draw(); } catch (e) {}
+  }
+  (function () {
+    var box = $('dbat'); if (!box || !window.api.devBatt) return;
+    var ring = batRing, warned = {};
+    function render(list) {
+      list = Array.isArray(list) ? list.slice(0, 6) : [];
+      DBAT = list;
+      drawCB();
+      box.innerHTML = '';
+      list = list.slice(0, 3);
+      list.forEach(function (d) {
+        var el = document.createElement('div');
+        el.className = 'dbi' + (d.pct <= 20 ? ' low' : '');
+        el.title = d.name + ' — ' + d.pct + '%';
+        el.innerHTML = ring(d) + d.pct + '%';
+        box.appendChild(el);
+        // один раз предупредим, что устройство скоро сядет
+        if (d.pct <= 15 && !warned[d.name]) { warned[d.name] = 1; try { showPopup((LANG === 'en' ? '🔋 Low battery: ' : '🔋 Садится ') + d.name + ' — ' + d.pct + '%', 5000); } catch (e) {} }
+        if (d.pct > 25) delete warned[d.name];
+      });
+    }
+    var lastLoad = 0;
+    function load() { lastLoad = Date.now(); window.api.devBatt().then(render).catch(function () {}); }
+    // проверяем заряд только когда он где-то виден: на свёрнутом острове (выбран в «Кастоме») или на открытой «Главной»
+    function tick() {
+      var onIsland = ((C && C.batShow) || []).length > 0, homeOpen = island.dataset.mode === 'full' && tab === 'home';
+      if (!onIsland && !homeOpen) return;
+      if (Date.now() - lastLoad > (homeOpen ? 30000 : (ECO ? 300000 : 120000))) load();
+    }
+    setTimeout(load, 4000);
+    setInterval(tick, 5000);
+  })();
   if (navigator.getBattery) {
     navigator.getBattery().then(function (b) {
       var low = false;
-      function upd() { $('bat').textContent = (b.charging ? '⚡ ' : '🔋 ') + Math.round(b.level * 100) + '%'; }
+      function upd() { $('bat').textContent = (b.charging ? '⚡ ' : '🔋 ') + Math.round(b.level * 100) + '%'; LAPTOP = { name: LANG === 'en' ? 'Laptop' : 'Ноутбук', pct: Math.round(b.level * 100), type: 'laptop', charging: !!b.charging }; drawCB(); }
       upd();
       b.addEventListener('chargingchange', function () {
         upd();

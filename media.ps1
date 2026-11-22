@@ -116,11 +116,13 @@ function Check-Foreground {
   }
   $rc = New-Object FgWin+RECT
   [void][FgWin]::GetWindowRect($h, [ref]$rc)
-  $b = [System.Windows.Forms.Screen]::FromHandle($h).Bounds
+  $scr = [System.Windows.Forms.Screen]::FromHandle($h)
+  $b = $scr.Bounds
+  $prim = $scr.Primary
   $full = ($rc.Left -le $b.Left) -and ($rc.Top -le $b.Top) -and ($rc.Right -ge $b.Right) -and ($rc.Bottom -ge $b.Bottom)
   if ($shellProcs -contains $script:fgProc) { $full = $false }
   $safePath = (($script:fgPath -replace '\\', '\\') -replace '"', '')
-  $msg = '{"kind":"fg","proc":"' + ($script:fgProc -replace '[^a-z0-9._ -]', '') + '","path":"' + $safePath + '","full":' + $(if ($full) { 'true' } else { 'false' }) + '}'
+  $msg = '{"kind":"fg","proc":"' + ($script:fgProc -replace '[^a-z0-9._ -]', '') + '","path":"' + $safePath + '","full":' + $(if ($full) { 'true' } else { 'false' }) + ',"prim":' + $(if ($prim) { 'true' } else { 'false' }) + '}'
   if ($msg -ne $script:fgSent) {
     [Console]::WriteLine($msg)
     $script:fgSent = $msg

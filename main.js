@@ -1,7 +1,11 @@
 const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, net, dialog, nativeImage, desktopCapturer, Tray, Menu, powerMonitor, clipboard, session } = require('electron');
-// Экономия памяти: V8 в режиме «поменьше памяти» и без запасного процесса рендерера про запас.
-app.commandLine.appendSwitch('js-flags', '--optimize-for-size');
-app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess');
+// Экономия памяти: V8 в режиме «поменьше памяти», маленькое «молодое» поколение кучи и без запасного процесса рендерера.
+// Режим «Экономия памяти» (настройка в «Кастоме») дополнительно выключает видеоускорение — минус целый GPU-процесс.
+const ECO = (() => { try { return JSON.parse(require('fs').readFileSync(require('path').join(app.getPath('userData'), 'settings.json'), 'utf8')).ecoMode === true; } catch (e) { return false; } })();
+app.commandLine.appendSwitch('js-flags', '--optimize-for-size --max-semi-space-size=2' + (ECO ? ' --lite-mode' : ''));
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disk-cache-size', String(8 * 1024 * 1024));
+if (ECO) { app.disableHardwareAcceleration(); app.commandLine.appendSwitch('disable-gpu'); app.commandLine.appendSwitch('disable-gpu-compositing'); }
 const { spawn, execFile, execFileSync } = require('child_process');
 const path = require('path');
 const os = require('os');
@@ -292,7 +296,9 @@ function handleFg(d) {
   setTimeout(() => captureBlur(false), 300);
   if (focus) { focusAccrue(); focus.cur = proc; }
   if (proc !== fg.proc && override === 'show') override = null;
-  fg = { proc, full: !!d.full, path: String(d.path || '') };
+  // полноэкранное окно на ДРУГОМ мониторе остров не прячет
+  const fullHere = !!d.full && (typeof d.prim !== 'boolean' || d.prim === islandOnPrimary());
+  fg = { proc, full: fullHere, path: String(d.path || '') };
   applyVisibility(false);
   if (customSettings.position === 'bottom') raiseOverTaskbar();
   try { fxApply(); } catch (e) {}
@@ -647,6 +653,8 @@ ipcMain.handle('design-image-clear', () => { try { fs.unlinkSync(BG_FILE); } cat
 // ---- Кастомизация (позиция и размер острова, своё приветствие, порядок вкладок) ----
 const CUSTOM_FILE = dataPath('custom.json');
 const TABS_ALL = ['home', 'timer', 'focus', 'day', 'apps', 'notes', 'game', 'design', 'custom'];
+// эти вкладки выключить нельзя: «Главная» — основа, «Кастом» — чтобы можно было включить остальные обратно
+const TABS_KEEP = ['home', 'custom'];
 // Виджеты внутри вкладки «Главная» — единственная вкладка с несколькими независимыми блоками,
 // поэтому именно для неё даём порядок/видимость (остальные вкладки — один сплошной экран).
 const HOME_WIDGETS_ALL = ['clock', 'app', 'media'];
@@ -674,7 +682,13 @@ function cleanCustom(d) {
     outline: d.outline === true, shadow: Math.round(rng(d.shadow, 0, 100, 45)),
     font: ['system', 'geo', 'mono'].indexOf(d.font) >= 0 ? d.font : 'system',
     clip: d.clip !== false, // показывать скопированное в буфер обмена
-    preset: String(d.preset || '').slice(0, 20)
+    preset: String(d.preset || '').slice(0, 20),
+    // на каком мониторе остров (id дисплея Electron); null = основной
+    display: typeof d.display === 'number' && isFinite(d.display) ? d.display : null,
+    dragLock: d.dragLock === true,
+    // какой заряд показывать на свёрнутом острове (ноутбук, наушники, мышка…); старое «batIsland» = наушники + мышка
+    batShow: Array.isArray(d.batShow) ? d.batShow.filter((x, i, a) => ['laptop', 'headset', 'mouse', 'keyboard', 'gamepad', 'speaker'].indexOf(x) >= 0 && a.indexOf(x) === i) : (d.batIsland === true ? ['headset', 'mouse'] : []),
+    tabHidden: Array.isArray(d.tabHidden) ? d.tabHidden.filter((x, i, a) => TABS_ALL.indexOf(x) >= 0 && TABS_KEEP.indexOf(x) < 0 && a.indexOf(x) === i) : []
   };
 }
 let customSettings = cleanCustom((() => { try { return JSON.parse(fs.readFileSync(CUSTOM_FILE, 'utf8')); } catch (e) { return null; } })());
@@ -686,6 +700,7 @@ function islandDims(cs) {
 }
 // Позиция + размер окна под текущие настройки, всегда прижаты к границам ТЕКУЩЕГО экрана —
 // работает одинаково на любом разрешении/мониторе и пересчитывается заново при каждом вызове.
+const TOP_OFF = 12;
 function computeIslandBounds(b, cs) {
   const dims = islandDims(cs);
   const clampX = (x) => Math.max(b.x, Math.min(b.x + b.width - dims.w, x));
@@ -704,17 +719,27 @@ function computeIslandBounds(b, cs) {
     x = cs.posX !== null ? clampX(cs.posX) : clampX(Math.round(b.x + b.width * 0.25 - dims.w / 2));
     y = b.y + b.height - dims.h;
   }
-  else { x = Math.round(b.x + (b.width - dims.w) / 2); y = b.y; }
+  // по центру окно чуть выше края экрана: остров рисуется на 18px от верха окна (запас под свечение), а на экране — в 6px от края
+  else { x = Math.round(b.x + (b.width - dims.w) / 2); y = b.y - TOP_OFF; }
   return { x, y, width: dims.w, height: dims.h };
 }
+// Монитор острова: выбранный в «Кастоме» или куда его перетащили; если такого монитора сейчас нет — основной.
+function islandDisplay() {
+  const id = customSettings.display;
+  if (id != null) { try { const d = screen.getAllDisplays().find((x) => x.id === id); if (d) return d; } catch (e) {} }
+  return screen.getPrimaryDisplay();
+}
+function islandOnPrimary() { try { return islandDisplay().id === screen.getPrimaryDisplay().id; } catch (e) { return true; } }
 function applyCustomBounds() {
   if (!win || win.isDestroyed()) return;
-  const bounds = computeIslandBounds(screen.getPrimaryDisplay().bounds, customSettings);
+  const bounds = computeIslandBounds(islandDisplay().bounds, customSettings);
   win.setBounds(bounds);
   log('applyCustomBounds position=' + customSettings.position + ' -> ' + JSON.stringify(bounds));
 }
 ipcMain.handle('custom-load', () => customSettings);
 ipcMain.handle('custom-save', (_e, d) => {
+  // рендерер не знает про монитор — сохраняем выбранный
+  if (d && d.display === undefined) d = Object.assign({}, d, { display: customSettings.display });
   customSettings = cleanCustom(d);
   try { fs.writeFileSync(CUSTOM_FILE, JSON.stringify(customSettings, null, 1)); } catch (e) { log('custom save error: ' + e.message); }
   applyCustomBounds();
@@ -739,7 +764,8 @@ const BOTTOM_SNAP = 70; // отпустили ближе 70px к низу экр
 function dockSnapPx(screenWidth) { return Math.max(130, Math.min(220, Math.round(screenWidth * 0.08))); }
 ipcMain.on('custom-drag-start', (_e, sx, sy) => {
   if (!win || win.isDestroyed()) return;
-  const b = screen.getPrimaryDisplay().bounds;
+  const b0 = islandDisplay().bounds;
+  const b = (typeof sx === 'number' && typeof sy === 'number') ? screen.getDisplayNearestPoint({ x: Math.round(sx), y: Math.round(sy) }).bounds : b0;
   let x = Math.round((typeof sx === 'number' ? sx : b.x) - DRAG_W / 2);
   let y = Math.round((typeof sy === 'number' ? sy : b.y) - DRAG_H / 2);
   x = Math.max(b.x, Math.min(b.x + b.width - DRAG_W, x));
@@ -751,7 +777,9 @@ ipcMain.on('custom-drag-start', (_e, sx, sy) => {
 // «вот-вот прилипнет» прямо во время перетаскивания, а не только после отпускания.
 ipcMain.handle('custom-drag-move', (_e, dx, dy) => {
   if (!win || win.isDestroyed()) return null;
-  const b = screen.getPrimaryDisplay().bounds, wb = win.getBounds();
+  // Остров можно перетащить на другой монитор: границы берём у того экрана, над которым он сейчас.
+  const wb = win.getBounds();
+  const b = screen.getDisplayNearestPoint({ x: Math.round(wb.x + dx + wb.width / 2), y: Math.round(wb.y + dy + wb.height / 2) }).bounds;
   const nx = Math.max(b.x, Math.min(b.x + b.width - wb.width, wb.x + dx));
   const ny = Math.max(b.y, Math.min(b.y + b.height - wb.height, wb.y + dy));
   win.setPosition(nx, ny);
@@ -764,7 +792,9 @@ ipcMain.handle('custom-drag-move', (_e, dx, dy) => {
 });
 ipcMain.handle('custom-drag-end', () => {
   if (win && !win.isDestroyed()) {
-    const b = screen.getPrimaryDisplay().bounds, wb = win.getBounds();
+    const wb = win.getBounds();
+    const dd = screen.getDisplayMatching(wb), b = dd.bounds;
+    const dispId = dd.id === screen.getPrimaryDisplay().id ? null : dd.id;
     const SNAP = dockSnapPx(b.width); // «магнитная» зона у края экрана — та же, что подсвечивалась во время перетаскивания
     let position = 'custom';
     if ((b.y + b.height) - (wb.y + wb.height) <= BOTTOM_SNAP) position = 'bottom';
@@ -775,7 +805,7 @@ ipcMain.handle('custom-drag-end', () => {
     const posY = position === 'custom' ? wb.y : Math.round(wb.y + wb.height / 2 - 136);
     // На панели задач центр острова — там, где отпустили.
     const posX = position === 'bottom' ? Math.round(wb.x + wb.width / 2 - islandDims(customSettings).w / 2) : wb.x;
-    customSettings = cleanCustom(Object.assign({}, customSettings, { position, posX, posY }));
+    customSettings = cleanCustom(Object.assign({}, customSettings, { position, posX, posY, display: dispId }));
     try { fs.writeFileSync(CUSTOM_FILE, JSON.stringify(customSettings, null, 1)); } catch (e) { log('custom save error: ' + e.message); }
     applyCustomBounds(); // возвращаем окно к настоящему размеру острова в итоговой (возможно прилипшей) позиции
   }
@@ -896,7 +926,7 @@ function cleanFx(d) {
 let fxSettings = cleanFx((() => { try { return JSON.parse(fs.readFileSync(FX_FILE, 'utf8')); } catch (e) { return null; } })());
 const fxWins = { top: null, bottom: null };
 function fxBounds(kind) {
-  const wa = screen.getPrimaryDisplay().workArea;
+  const wa = islandDisplay().workArea;
   // запас по высоте — трава под курсором вырастает примерно в 2.6 раза
   if (kind === 'top') { const h = Math.round(fxSettings.grass.height * 1.35 * 2.6) + 10; return { x: wa.x, y: wa.y, width: wa.width, height: h }; }
   const h = fxSettings.wave.height + 24;
@@ -1080,6 +1110,28 @@ function raiseOverTaskbar() {
 setInterval(raiseOverTaskbar, 700);
 // Смена разрешения, подключение/отключение монитора и т.п. — остров не должен улетать за экран.
 try { screen.on('display-metrics-changed', () => applyCustomBounds()); } catch (e) {}
+// Подключили/отключили монитор — остров возвращается на свой монитор или на основной.
+try { screen.on('display-added', () => { applyCustomBounds(); try { fxApply(); } catch (e) {} }); screen.on('display-removed', () => { applyCustomBounds(); try { fxApply(); } catch (e) {} }); } catch (e) {}
+// Список мониторов для вкладки «Кастом» и выбор, на каком из них остров.
+ipcMain.handle('displays-list', () => {
+  try {
+    const prim = screen.getPrimaryDisplay().id, cur = islandDisplay().id;
+    return screen.getAllDisplays().map((d, i) => ({ id: d.id, n: i + 1, primary: d.id === prim, current: d.id === cur, w: Math.round(d.size.width * d.scaleFactor), h: Math.round(d.size.height * d.scaleFactor) }));
+  } catch (e) { return []; }
+});
+ipcMain.handle('display-set', (_e, id) => {
+  let disp = null;
+  try { disp = screen.getAllDisplays().find((x) => x.id === id) || null; } catch (e) {}
+  const dispId = disp && disp.id !== screen.getPrimaryDisplay().id ? disp.id : null;
+  // на другом мониторе свои координаты — «свободное» место сбрасываем к центру, «прилипание» к краю/панели оставляем
+  const pos = customSettings.position === 'custom' ? 'center' : customSettings.position;
+  customSettings = cleanCustom(Object.assign({}, customSettings, { display: dispId, position: pos, posX: pos === 'bottom' ? null : customSettings.posX, posY: (pos === 'left' || pos === 'right') ? null : customSettings.posY }));
+  try { fs.writeFileSync(CUSTOM_FILE, JSON.stringify(customSettings, null, 1)); } catch (e) { log('custom save error: ' + e.message); }
+  applyCustomBounds();
+  try { fxApply(); } catch (e) {}
+  setTimeout(() => captureBlur(true), 400);
+  return customSettings;
+});
 
 // ---- Стекло с блюром: снимаем экран позади острова и размываем в окне ----
 // Само окно на время снимка скрывается от захвата, чтобы остров не попал в собственный фон.
@@ -1090,7 +1142,7 @@ async function captureBlur(force) {
   if (!force && Date.now() - blurLast < 700) return;
   blurBusy = true; blurLast = Date.now();
   try {
-    const d = screen.getPrimaryDisplay(), b = d.bounds;
+    const d = islandDisplay(), b = d.bounds;
     win.setContentProtection(true);
     await sleep(90);
     const tw = Math.round(b.width * d.scaleFactor * 0.25), th = Math.round(b.height * d.scaleFactor * 0.25); // всё равно размывается — четверти разрешения хватает
@@ -1112,7 +1164,7 @@ async function captureBlur(force) {
 function setBlurActive(on) {
   blurOn = !!on;
   clearInterval(blurTimer);
-  if (blurOn) { blurTimer = setInterval(() => captureBlur(false), 4000); captureBlur(true); }
+  if (blurOn) { blurTimer = setInterval(() => captureBlur(false), ECO ? 9000 : 4000); captureBlur(true); }
 }
 
 // ---- Автозапуск с Windows и приветствие ----
@@ -1254,7 +1306,8 @@ async function openScreenshotTool() {
   log('screenshot: start');
   statsRoll(); stats.shots++;
   try {
-    const d = screen.getPrimaryDisplay(), b = d.bounds;
+    // скриншот — того монитора, где сейчас курсор
+    const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), b = d.bounds;
     // Остров не прячем с анимацией (это было +0.4 c ожидания) — просто исключаем его окно из захвата.
     if (win && !win.isDestroyed()) win.setContentProtection(true);
     await sleep(60);
@@ -1288,7 +1341,7 @@ async function openScreenshotTool() {
 }
 
 function createWindow() {
-  const b = screen.getPrimaryDisplay().bounds;
+  const b = islandDisplay().bounds;
   const pos0 = computeIslandBounds(b, customSettings);
   win = new BrowserWindow({
     width: pos0.width,
@@ -1422,6 +1475,13 @@ function killOrphanBridges() {
 }
 // Раз в несколько минут просим окно острова сбросить кэши картинок (обложки, фон блюра и т.п.).
 setInterval(() => { if (win && !win.isDestroyed()) win.webContents.send('mem-trim'); }, 2 * 60 * 1000);
+// раз в 10 минут пишем в журнал, сколько памяти занимают процессы острова (для поиска утечек)
+setInterval(() => {
+  try {
+    const ms = app.getAppMetrics().map((p) => p.type + ':' + Math.round((p.memory && p.memory.workingSetSize || 0) / 1024) + 'MB');
+    log('mem eco=' + ECO + ' ' + ms.join(' ') + (mixProc ? ' +mixer' : '') + (gps ? ' +gamestats' : ''));
+  } catch (e) {}
+}, 10 * 60 * 1000);
 
 function stopMedia() {
   if (ps) { try { ps.kill(); } catch (e) {} ps = null; }
@@ -1604,6 +1664,36 @@ app.whenReady().then(async () => {
     return { date: usageDate, total, apps: list.slice(0, 8), count: list.length,
       shots: stats.shots, tracks: Object.keys(stats.tracks).length, topArtist, focusSec: stats.focusSec + (focus ? Math.round((Date.now() - (focus.t0 || Date.now())) / 1000) : 0), focusRuns: stats.focusRuns + (focus ? 1 : 0), timers: stats.timers };
   });
+  // ---- Громкость системы для ползунка в плеере: отдельный PowerShell-процесс (mixer.ps1) живёт, пока им пользуются, и минуту после ----
+  ipcMain.handle('vol-master', () => mixRequest('master'));
+  // Экономия памяти: включается/выключается с перезапуском (видеоускорение меняется только при старте)
+  ipcMain.handle('eco-get', () => ECO);
+  ipcMain.handle('eco-set', (_e, on) => {
+    saveSetting('ecoMode', !!on);
+    if (!!on !== ECO) setTimeout(() => { try { app.relaunch(); } catch (e) {} app.exit(0); }, 700);
+    return !!on;
+  });
+  // Заряд беспроводных устройств (Bluetooth-наушники, мышки, клавиатуры, геймпады Xbox) — не чаще раза в 45 сек
+  let battCache = { t: 0, list: [] }, battBusy = null, battDiag = '';
+  ipcMain.handle('dev-batt', () => {
+    if (process.platform !== 'win32') return [];
+    if (Date.now() - battCache.t < 45000) return battCache.list;
+    if (battBusy) return battBusy;
+    battBusy = new Promise((resolve) => {
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', resPath('batt.ps1')], { windowsHide: true, timeout: 20000, encoding: 'utf8' }, (err, stdout) => {
+        let list = battCache.list;
+        const line = String(stdout || '').split(/\r?\n/).find((l) => l.indexOf('{"kind":"batt"') === 0);
+        if (line) { try { const j = JSON.parse(line); list = j.list || []; const dg = JSON.stringify(j.diag || []); if (dg !== battDiag) { battDiag = dg; log('batt: ' + JSON.stringify(list.map((x) => x.name + ' ' + x.pct + '%')) + ' diag=' + dg.slice(0, 1500)); } } catch (e) { log('batt parse error: ' + line.slice(0, 200)); } }
+        else if (err) log('batt error: ' + String(err.message).slice(0, 200));
+        battCache = { t: Date.now(), list };
+        battBusy = null;
+        resolve(list);
+      });
+    });
+    return battBusy;
+  });
+  ipcMain.on('mix-set', (_e, id, v) => { const k = mixKey(id); if (k) mixSend('set ' + k + ' ' + Math.max(0, Math.min(100, Math.round(Number(v) || 0)))); });
+  ipcMain.on('mix-mute', (_e, id, m) => { const k = mixKey(id); if (k) mixSend('mute ' + k + ' ' + (m ? 1 : 0)); });
   // Громкость системы (Windows Core Audio через PowerShell)
   ipcMain.handle('vol', (_e, mode, level) => new Promise((resolve) => {
     const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', resPath('volume.ps1'), '-Mode', mode === 'set' ? 'set' : 'get'];
@@ -1724,9 +1814,59 @@ app.whenReady().then(async () => {
   globalShortcut.register('Control+Alt+D', () => { if (win && !win.isDestroyed()) win.webContents.toggleDevTools(); });
 });
 
+// ---- Мост микшера (mixer.ps1) ----
+let mixProc = null, mixBuf = '', mixRid = 0, mixIdle = null;
+const mixWait = new Map();
+const mixIcons = {}; // иконки программ: скрипт присылает каждую один раз, дальше берём отсюда
+function mixKey(id) { const k = String(id || ''); return /^[a-z0-9._-]{1,60}$/.test(k) ? k : ''; }
+function mixKill() { try { if (mixProc) { mixProc.stdin.write('exit\n'); setTimeout(() => { try { mixProc && mixProc.kill(); } catch (e) {} }, 800); } } catch (e) {} }
+function mixEnsure() {
+  if (mixProc) return true;
+  if (process.platform !== 'win32') return false;
+  try {
+    mixProc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', resPath('mixer.ps1'), '-ParentPid', String(process.pid)], { windowsHide: true });
+  } catch (e) { log('mixer spawn error: ' + e.message); mixProc = null; return false; }
+  const me = mixProc; mixBuf = '';
+  me.stdout.setEncoding('utf8');
+  me.stdout.on('data', (c) => {
+    mixBuf += c; let i;
+    while ((i = mixBuf.indexOf('\n')) >= 0) {
+      const line = mixBuf.slice(0, i).trim(); mixBuf = mixBuf.slice(i + 1);
+      if (line[0] !== '{') continue;
+      let d; try { d = JSON.parse(line); } catch (e) { continue; }
+      if (Array.isArray(d.apps)) d.apps.forEach((a) => { if (a.icon) mixIcons[a.id] = 'data:image/png;base64,' + a.icon; a.icon = mixIcons[a.id] || ''; });
+      const w = mixWait.get(String(d.rid)); if (w) { mixWait.delete(String(d.rid)); w(d); }
+    }
+  });
+  me.stderr.on('data', (c) => log('mixer: ' + String(c).trim().slice(0, 300)));
+  me.on('exit', (code) => {
+    log('mixer exit ' + code);
+    if (mixProc === me) mixProc = null;
+    for (const w of mixWait.values()) w(null);
+    mixWait.clear();
+    Object.keys(mixIcons).forEach((k) => delete mixIcons[k]); // новый процесс пришлёт иконки заново
+  });
+  log('mixer started');
+  return true;
+}
+function mixSend(cmd) {
+  if (!mixEnsure()) return false;
+  try { mixProc.stdin.write(cmd + '\n'); } catch (e) { return false; }
+  clearTimeout(mixIdle);
+  mixIdle = setTimeout(mixKill, 20000); // 20 сек не трогали громкость — закрываем процесс (PowerShell держит ~60 МБ)
+  return true;
+}
+function mixRequest(cmd) {
+  return new Promise((resolve) => {
+    const rid = String(++mixRid);
+    const t = setTimeout(() => { mixWait.delete(rid); resolve(null); }, 8000); // первый запуск компилирует C# — до пары секунд
+    mixWait.set(rid, (d) => { clearTimeout(t); resolve(d); });
+    if (!mixSend((cmd || 'list') + ' ' + rid)) { clearTimeout(t); mixWait.delete(rid); resolve(null); }
+  });
+}
 app.on('before-quit', () => { usageSave(); statsSave(); log('before-quit'); });
 app.on('second-instance', () => log('second-instance -> quit'));
 app.on('render-process-gone', (_e, _wc, d) => log('render-process-gone: ' + (d && d.reason)));
 app.on('child-process-gone', (_e, d) => log('child-process-gone: ' + (d && d.type) + ' ' + (d && d.reason)));
-app.on('will-quit', () => { try { if (tray) tray.destroy(); } catch (e) {} globalShortcut.unregisterAll(); stopMedia(); stopNotif(); if (focus) { clearInterval(focus.timer); focus = null; } dndOff(); });
+app.on('will-quit', () => { mixKill(); try { if (tray) tray.destroy(); } catch (e) {} globalShortcut.unregisterAll(); stopMedia(); stopNotif(); if (focus) { clearInterval(focus.timer); focus = null; } dndOff(); });
 app.on('window-all-closed', () => { log('window-all-closed'); if (gotLock) app.quit(); });

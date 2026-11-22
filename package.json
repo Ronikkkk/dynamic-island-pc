@@ -1,6 +1,6 @@
 {
   "name": "dynamic-island-pc",
-  "version": "1.0.22",
+  "version": "1.0.23",
   "description": "Остров для рабочего стола Windows",
   "main": "main.js",
   "scripts": {
@@ -31,6 +31,8 @@
       "media.ps1",
       "icon.ps1",
       "volume.ps1",
+      "mixer.ps1",
+      "batt.ps1",
       "notif.ps1",
       "toastact.ps1",
       "gamestats.ps1",

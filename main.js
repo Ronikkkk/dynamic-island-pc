@@ -1623,9 +1623,16 @@ app.whenReady().then(async () => {
     if (r && r.ok) licVerify(true);
     return r;
   });
-  ipcMain.on('open-buy', () => {
-    const u = BUY_BOT ? 'https://t.me/' + BUY_BOT + '?start=' + encodeURIComponent(LIC.machine()) : 'https://t.me/corzyyy';
+  // mode 'free' — «3 дня бесплатно»: бот сразу понимает, что человек хочет пробный период
+  ipcMain.on('open-buy', (_e, mode) => {
+    const start = (mode === 'free' ? 'free_' : '') + LIC.machine();
+    const u = BUY_BOT ? 'https://t.me/' + BUY_BOT + '?start=' + encodeURIComponent(start) : 'https://t.me/corzyyy';
     shell.openExternal(u).catch((e) => log('open buy error: ' + e.message));
+  });
+  // Оценка в Microsoft Store (просьба на «Главной» через несколько дней пользования)
+  ipcMain.on('open-review', () => {
+    shell.openExternal('ms-windows-store://review/?ProductId=9NK4M2B1XW90')
+      .catch(() => shell.openExternal('https://apps.microsoft.com/detail/9nk4m2b1xw90').catch(() => {}));
   });
   ipcMain.on('open-tg', () => { shell.openExternal('https://t.me/corzyyy').catch((e) => log('open tg error: ' + e.message)); });
   // Открыть лайкнутый трек: поиск по названию в сервисе, где он играл.

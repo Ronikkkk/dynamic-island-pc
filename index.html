@@ -465,6 +465,42 @@
   .lkt { font-size: 16px; font-weight: 700; color: var(--txt); }
   .lks { font-size: 12px; color: var(--txt); opacity: .75; line-height: 1.35; }
   .lkr { display: flex; gap: 8px; justify-content: center; }
+  #island[data-mode="full"][data-tab="lock"] { height: 452px; }
+  #p-lock .lkbox { gap: 7px; }
+  .pfeat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 2px 0; }
+  .pf { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 4px 7px; border-radius: 12px; background: color-mix(in srgb, var(--txt) 7%, transparent); }
+  .pf b { font-size: 10.5px; font-weight: 600; color: var(--txt); opacity: .85; }
+  .pfv { height: 26px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; overflow: hidden; color: var(--txt); }
+  .pfgrass i { width: 3px; border-radius: 3px 3px 0 0; background: linear-gradient(#9be15d, #2e8b3a); transform-origin: bottom center; animation: pfsway 1.6s ease-in-out infinite; }
+  .pfgrass i:nth-child(odd) { height: 22px; } .pfgrass i:nth-child(even) { height: 15px; animation-delay: .3s; }
+  .pfgrass i:nth-child(3) { background: linear-gradient(#4dd2ff, #7a5cff); height: 12px; animation: dveq .7s ease-in-out infinite; }
+  .pfgrass i:nth-child(6) { background: linear-gradient(#4dd2ff, #7a5cff); height: 18px; animation: dveq .9s ease-in-out infinite; }
+  @keyframes pfsway { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+  .pflyr { align-items: center; }
+  .pflyr em { font-style: normal; font-size: 10px; font-weight: 700; white-space: nowrap; animation: pfmarq 3.2s linear infinite; }
+  @keyframes pfmarq { 0% { transform: translateX(40%); opacity: 0; } 15%, 80% { opacity: 1; } 100% { transform: translateX(-40%); opacity: 0; } }
+  .pfgame { align-items: center; font: 800 16px/1 "Segoe UI", sans-serif; color: #ff5a5a; gap: 3px; }
+  .pfgame small { font-size: 8px; opacity: .8; }
+  .pfstyle { align-items: center; gap: 4px; }
+  .pfstyle i { width: 20px; height: 9px; border-radius: 6px; animation: pfpop 2.4s ease-in-out infinite; }
+  .pfstyle i:nth-child(1) { background: #fff; } .pfstyle i:nth-child(2) { background: #4dd2ff; animation-delay: .4s; } .pfstyle i:nth-child(3) { background: #ff7ac8; animation-delay: .8s; }
+  @keyframes pfpop { 0%, 100% { transform: scale(.85); opacity: .6; } 50% { transform: scale(1.1); opacity: 1; } }
+  .pftimer { align-items: center; font: 700 14px/1 Consolas, monospace; }
+  .pfclip { align-items: center; font-size: 18px; animation: pfpop 2s ease-in-out infinite; }
+  .lkprice { font-size: 12.5px; color: var(--txt); opacity: .9; }
+  .lkprice b { font-weight: 800; }
+  .lkfree { align-self: center; padding: 9px 20px; font-size: 13.5px; font-weight: 700; border-radius: 14px;
+    background: linear-gradient(135deg, #3ddc84, #23a6d5) !important; color: #fff !important; box-shadow: 0 4px 14px rgba(35,166,213,.35); }
+  .lkfree:hover { filter: brightness(1.08); }
+  /* просьба оценить в Microsoft Store */
+  .rvbar { display: none; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 12px; font-size: 12px; background: color-mix(in srgb, var(--txt) 9%, transparent); flex: none; }
+  .rvbar span { flex: 1; min-width: 0; }
+  .rvbar button { border: 0; cursor: pointer; border-radius: 9px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; }
+  .rvbar .rvgo { background: #ffc83d; color: #222; }
+  .rvbar .rvx { background: transparent; color: var(--txt); opacity: .6; padding: 5px 6px; }
+  #island.rvshow .rvbar { display: flex; }
+  #island[data-mode="full"][data-tab="home"].rvshow { height: 390px; }
+  #island[data-mode="full"][data-tab="home"].rvshow.haslyr { height: min(528px, calc(380px + var(--lyrh, 62px))); }
   .lkbox .nrow1 { margin: 0; }
   .tab.locked { opacity: .55; }
   .nic { display: inline-block; width: 14px; height: 14px; background: var(--txt); -webkit-mask: center / contain no-repeat; vertical-align: -2px; margin-right: 6px; flex: none; }
@@ -672,6 +708,7 @@
 
     <!-- Главная: время, погода, музыка -->
     <div class="pane on" id="p-home">
+      <div class="rvbar" id="rvbar"><span id="rvTxt">Нравится остров? Поставь ⭐⭐⭐⭐⭐ в Microsoft Store — это очень помогает!</span><button class="rvgo" id="rvGo">Оценить</button><button class="rvx" id="rvX" title="Позже">✕</button></div>
       <div class="hrow" id="hwClock" data-widget="clock">
         <div><div class="big" id="bt">00:00</div><div class="date" id="bd"></div></div>
         <div class="wx">
@@ -720,10 +757,21 @@
       <div class="lkbox">
         <div class="lkt" id="lkTitle">Доступно в Pro</div>
         <div class="lks" id="lkSub">В Free работает только главная страница. Остальное открывается ключом, который выдаётся на этот компьютер.</div>
+        <!-- что открывает Pro: живые мини-превью -->
+        <div class="pfeat">
+          <div class="pf"><span class="pfv pfgrass"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b id="pf1">Трава и волна</b></div>
+          <div class="pf"><span class="pfv pflyr"><em>♪ строка песни…</em></span><b id="pf2">Текст песен</b></div>
+          <div class="pf"><span class="pfv pfgame">144<small>FPS</small></span><b id="pf3">Режим игры</b></div>
+          <div class="pf"><span class="pfv pfstyle"><i></i><i></i><i></i></span><b id="pf4">Стили и кастом</b></div>
+          <div class="pf"><span class="pfv pftimer">25:00</span><b id="pf5">Таймер, фокус</b></div>
+          <div class="pf"><span class="pfv pfclip">📋</span><b id="pf6">Буфер, заметки</b></div>
+        </div>
+        <div class="lkprice" id="lkPrice">Pro — от <b>39 ₽</b> · навсегда <b>999 ₽</b></div>
+        <button class="b lkfree" id="lkFree">🎁 3 дня Pro бесплатно</button>
         <div class="nrow1"><input class="nin" id="lkIn" maxlength="200" placeholder="Вставь ключ IFW2-…" spellcheck="false"><button class="nadd" id="lkGo" title="Активировать">OK</button></div>
         <div class="lks" id="lkMsg" style="min-height:14px"></div>
         <div class="lks" style="font-size:11px"><span id="lkMidLabel">Код компьютера: </span><b id="lkMid" style="user-select:all;cursor:pointer" title="Нажми, чтобы скопировать">…</b></div>
-        <div class="lkr"><button class="b sm" id="lkBuy">Купить ключ · Telegram</button><button class="b sm" id="lkBack">На главную</button></div>
+        <div class="lkr"><button class="b sm" id="lkBuy">💎 Купить ключ · от 39 ₽</button><button class="b sm" id="lkBack">На главную</button></div>
       </div>
     </div>
 
@@ -1026,7 +1074,12 @@
     activateTitle: { ru: 'Активировать', en: 'Activate' },
     computerCodeLabel: { ru: 'Код компьютера: ', en: 'Computer code: ' },
     copyHintTitle: { ru: 'Нажми, чтобы скопировать', en: 'Click to copy' },
-    buyKey: { ru: 'Купить ключ · Telegram', en: 'Buy key · Telegram' },
+    buyKey: { ru: '💎 Купить ключ · от 39 ₽', en: '💎 Buy key · from $0.49' },
+    lkFree: { ru: '🎁 3 дня Pro бесплатно', en: '🎁 3 days of Pro free' },
+    pf1: { ru: 'Трава и волна', en: 'Grass & wave' }, pf2: { ru: 'Текст песен', en: 'Song lyrics' }, pf3: { ru: 'Режим игры', en: 'Game mode' },
+    pf4: { ru: 'Стили и кастом', en: 'Styles' }, pf5: { ru: 'Таймер, фокус', en: 'Timer, focus' }, pf6: { ru: 'Буфер, заметки', en: 'Clipboard, notes' },
+    rvTxt: { ru: 'Нравится остров? Поставь ⭐⭐⭐⭐⭐ в Microsoft Store — это очень помогает!', en: 'Enjoying the island? Rate it ⭐⭐⭐⭐⭐ in the Microsoft Store — it really helps!' },
+    rvGo: { ru: 'Оценить', en: 'Rate' },
     backHome: { ru: 'На главную', en: 'Back to Home' },
     codeCopied: { ru: 'Код компьютера скопирован.', en: 'Computer code copied.' },
     licenseName: { ru: 'Лицензия: ', en: 'License: ' },
@@ -1320,7 +1373,9 @@
     setTtl('plBtn', 'favListTitle'); setTtl('fpback', 'backTitle'); setTxt('favHeaderLbl', 'favHeader');
     setTxt('lkSub', 'lockSub'); setPh('lkIn', 'keyPlaceholder'); setTtl('lkGo', 'activateTitle');
     setTxt('lkMidLabel', 'computerCodeLabel'); setTtl('lkMid', 'copyHintTitle');
-    setTxt('lkBuy', 'buyKey'); setTxt('lkBack', 'backHome');
+    setTxt('lkBuy', 'buyKey'); setTxt('lkBack', 'backHome'); setTxt('lkFree', 'lkFree');
+    ['pf1', 'pf2', 'pf3', 'pf4', 'pf5', 'pf6', 'rvTxt', 'rvGo'].forEach(function (k) { setTxt(k, k); });
+    if ($('lkPrice')) $('lkPrice').innerHTML = LANG === 'en' ? 'Pro — from <b>$0.49</b> · forever <b>$9.99</b>' : 'Pro — от <b>39 ₽</b> · навсегда <b>999 ₽</b>';
     var segTm = document.querySelector('[data-tv="tm"]'); if (segTm) segTm.textContent = t('segTimer');
     var segSw = document.querySelector('[data-tv="sw"]'); if (segSw) segSw.textContent = t('segStopwatch');
     setTtl('mminus', 'minusMinuteTitle'); setTtl('mplus', 'plusMinuteTitle');
@@ -1657,6 +1712,18 @@
   $('licl').addEventListener('click', function () { showLock(''); });
   $('lkBack').addEventListener('click', function () { setTab('home'); });
   $('lkBuy').addEventListener('click', function () { window.api.openBuy(); });
+  $('lkFree').addEventListener('click', function () { window.api.openBuy('free'); });
+  // Просьба оценить: через 3 дня после первого запуска; «✕» — напомнить через неделю; после «Оценить» больше не показываем
+  var RV = (function () { try { return JSON.parse(localStorage.getItem('rv') || '{}'); } catch (e) { return {}; } })();
+  function rvSave() { try { localStorage.setItem('rv', JSON.stringify(RV)); } catch (e) {} }
+  if (!RV.first) { RV.first = Date.now(); rvSave(); }
+  function rvCheck() {
+    var show = !RV.done && Date.now() - RV.first > 3 * 864e5 && Date.now() > (RV.next || 0);
+    island.classList.toggle('rvshow', show);
+  }
+  $('rvGo').addEventListener('click', function () { RV.done = 1; rvSave(); rvCheck(); try { window.api.openReview(); } catch (e) {} });
+  $('rvX').addEventListener('click', function () { RV.next = Date.now() + 7 * 864e5; rvSave(); rvCheck(); });
+  rvCheck(); setInterval(rvCheck, 3600000);
   function lkActivate() {
     var k = $('lkIn').value.trim(); if (!k) return;
     window.api.licActivate(k).then(function (r) {

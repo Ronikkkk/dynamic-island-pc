@@ -766,7 +766,7 @@
           <div class="pf"><span class="pfv pftimer">25:00</span><b id="pf5">Таймер, фокус</b></div>
           <div class="pf"><span class="pfv pfclip">📋</span><b id="pf6">Буфер, заметки</b></div>
         </div>
-        <div class="lkprice" id="lkPrice">Pro — от <b>39 ₽</b> · навсегда <b>999 ₽</b></div>
+        <div class="lkprice" id="lkPrice">Pro — от <b>39 ₽</b> · навсегда <b>799 ₽</b></div>
         <button class="b lkfree" id="lkFree">🎁 3 дня Pro бесплатно</button>
         <div class="nrow1"><input class="nin" id="lkIn" maxlength="200" placeholder="Вставь ключ IFW2-…" spellcheck="false"><button class="nadd" id="lkGo" title="Активировать">OK</button></div>
         <div class="lks" id="lkMsg" style="min-height:14px"></div>
@@ -1375,7 +1375,7 @@
     setTxt('lkMidLabel', 'computerCodeLabel'); setTtl('lkMid', 'copyHintTitle');
     setTxt('lkBuy', 'buyKey'); setTxt('lkBack', 'backHome'); setTxt('lkFree', 'lkFree');
     ['pf1', 'pf2', 'pf3', 'pf4', 'pf5', 'pf6', 'rvTxt', 'rvGo'].forEach(function (k) { setTxt(k, k); });
-    if ($('lkPrice')) $('lkPrice').innerHTML = LANG === 'en' ? 'Pro — from <b>$0.49</b> · forever <b>$9.99</b>' : 'Pro — от <b>39 ₽</b> · навсегда <b>999 ₽</b>';
+    if ($('lkPrice')) $('lkPrice').innerHTML = LANG === 'en' ? 'Pro — from <b>$0.49</b> · forever <b>$9.99</b>' : 'Pro — от <b>39 ₽</b> · навсегда <b>799 ₽</b>';
     var segTm = document.querySelector('[data-tv="tm"]'); if (segTm) segTm.textContent = t('segTimer');
     var segSw = document.querySelector('[data-tv="sw"]'); if (segSw) segSw.textContent = t('segStopwatch');
     setTtl('mminus', 'minusMinuteTitle'); setTtl('mplus', 'plusMinuteTitle');

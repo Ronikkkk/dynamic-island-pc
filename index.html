@@ -378,6 +378,15 @@
   .mi { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .mi b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mi span { font-size: 12.5px; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* LORE: кнопка «История песни» у артистов, про которых есть страница */
+  .lorebtn { flex: none; align-self: center; display: flex; align-items: center; gap: 5px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700;
+    padding: 6px 11px; border-radius: 999px; color: var(--txt);
+    /* стеклянная: полупрозрачная, размывает то, что под ней */
+    background: color-mix(in srgb, var(--txt) 12%, transparent); border: 1px solid color-mix(in srgb, var(--txt) 22%, transparent);
+    backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 0 4px 14px rgba(0,0,0,.18); transition: transform .15s, background .15s; }
+  .lorebtn:hover { transform: scale(1.05); background: color-mix(in srgb, var(--txt) 20%, transparent); }
+  .lorebtn[hidden] { display: none; }
   .favbtn { color: var(--txt); flex: none; border: 0; background: none; cursor: pointer; font-size: 19px; line-height: 1; opacity: .5; padding: 4px; transition: transform .12s, opacity .12s; }
   .favbtn:hover { opacity: .9; transform: scale(1.12); }
   .favbtn.on { opacity: 1; }
@@ -777,6 +786,7 @@
           <div class="mrow">
             <div class="cv lg" id="cvl"></div>
             <div class="mi"><b id="mt">Музыка</b><span id="ma"></span></div>
+            <button class="lorebtn" id="loreBtn" hidden title="История песни и артиста на LORE"><span>📖</span>История</button>
           </div>
           <div class="seek">
             <span class="mono" id="sp">0:00</span>
@@ -2233,7 +2243,7 @@
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.target.type !== 'range') { typing = true; window.api.focusWin(); syncMouse(); }
   });
   document.addEventListener('focusout', function (e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { typing = false; setTimeout(function () { var t = document.activeElement && document.activeElement.tagName; if (t === 'INPUT' || t === 'TEXTAREA') { typing = true; } syncMouse(); }, 50); }
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { typing = false; setTimeout(function () { var ae = document.activeElement, t = ae && ae.tagName; if ((t === 'INPUT' || t === 'TEXTAREA') && ae.type !== 'range') { typing = true; } syncMouse(); }, 50); }
   });
 
   /* ---------- дизайн ---------- */
@@ -3630,12 +3640,20 @@
   // сверяем последнюю известную позицию курсора с реальными границами острова и поправляем.
   var lastMX = -1, lastMY = -1;
   document.addEventListener('mousemove', function (e) { lastMX = e.clientX; lastMY = e.clientY; });
+  // Позицию берём у системы (а не из последнего mousemove: если мышь быстро ушла за окно,
+  // последнее событие было ещё над островом — и он оставался открытым навсегда).
+  var outCount = 0;
   setInterval(function () {
-    if (!over || pinned || dragging || typing) return;
-    if (lastMX < 0) return;
-    var r = island.getBoundingClientRect();
-    if (lastMX < r.left || lastMX > r.right || lastMY < r.top || lastMY > r.bottom) { over = false; syncMouse(); }
-  }, 500);
+    if (!over || pinned || dragging || typing) { outCount = 0; return; }
+    var check = function (x, y) {
+      var r = island.getBoundingClientRect();
+      var out = x < r.left - 4 || x > r.right + 4 || y < r.top - 4 || y > r.bottom + 4;
+      outCount = out ? outCount + 1 : 0;
+      if (outCount >= 2) { outCount = 0; over = false; syncMouse(); } // два раза подряд снаружи (~0.6 сек) — сворачиваем
+    };
+    if (window.api.cursorInWin) window.api.cursorInWin().then(function (p) { if (p && over) check(p.x, p.y); }).catch(function () {});
+    else if (lastMX >= 0) check(lastMX, lastMY);
+  }, 300);
   $('hide').addEventListener('click', function () { window.api.hide(); });
   $('quit').addEventListener('click', function () { window.api.quit(); });
 
@@ -3650,6 +3668,47 @@
   });
 
 
+
+  // ---- LORE: «История песни» — если играет артист, про которого есть страница на LORE ----
+  (function () {
+    var btn = $('loreBtn'); if (!btn || !window.api.loreGet) return;
+    var L = { list: [], idx: {} }, curUrl = '', lastKey = '', toldKey = '';
+    var norm = function (x) { return String(x || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ''); };
+    function build(d) {
+      L.list = (d && d.artists) || []; L.idx = {};
+      L.list.forEach(function (a) { [a.name].concat(a.aliases || []).forEach(function (n) { var k = norm(n); if (k.length >= 2) L.idx[k] = a; }); });
+    }
+    function find(artist, title) {
+      // «Артист1, Артист2 feat. Артист3» — проверяем каждого; сначала ищем историю именно этой песни у любого из них
+      var parts = String(artist || '').split(/\s*(?:,|&|;|\/|\sx\s|\sи\s|feat\.?|ft\.?)\s*/i);
+      var tk = norm(title), tk2 = norm(String(title || '').replace(/\s*[\(\[].*?[\)\]]\s*/g, ' ')), first = null;
+      for (var i = 0; i < parts.length; i++) {
+        var a = L.idx[norm(parts[i])];
+        if (!a) continue;
+        if (!first) first = a;
+        var song = '';
+        if (a.songs) Object.keys(a.songs).forEach(function (k) { var nk = norm(k), nk2 = norm(k.replace(/\s*[\(\[].*?[\)\]]\s*/g, ' ')); if (!song && (nk === tk || nk2 === tk2 || nk === tk2)) song = a.songs[k]; });
+        if (song) return { artist: a, url: song, song: true };
+      }
+      return first ? { artist: first, url: first.url, song: false } : null;
+    }
+    function upd() {
+      var hit = M.ok && M.title ? find(M.artist, M.title) : null;
+      curUrl = hit ? hit.url : '';
+      btn.hidden = !hit;
+      if (hit) btn.title = (LANG === 'en' ? 'Story on LORE: ' : 'История на LORE: ') + hit.artist.name + (hit.song ? ' — ' + M.title : '');
+      // один раз за трек подсказываем на свёрнутом острове
+      var k = M.key || (M.artist + '|' + M.title);
+      if (hit && k !== toldKey && M.status === 'Playing') {
+        toldKey = k;
+        try { showPopup('📖 ' + (LANG === 'en' ? 'Song story on LORE' : 'Есть история на LORE'), 3500); } catch (e) {}
+      }
+    }
+    btn.addEventListener('click', function (e) { e.stopPropagation(); if (curUrl) window.api.loreOpen(curUrl); });
+    window.api.loreGet().then(function (d) { build(d); upd(); }).catch(function () {});
+    setInterval(function () { var k = (M.key || '') + '|' + M.artist + '|' + M.title + '|' + M.status; if (k !== lastKey) { lastKey = k; upd(); } }, 1000);
+    setInterval(function () { window.api.loreGet().then(build).catch(function () {}); }, 6 * 3600 * 1000);
+  })();
   // ---- Заряд беспроводных устройств: наушники, мышки, клавиатуры, геймпады ----
   var DBAT = [], LAPTOP = null, ECO = false;
   // что показать на свёрнутом острове: только выбранные в «Кастоме» виды устройств (до трёх)

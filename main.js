@@ -1544,6 +1544,10 @@ app.whenReady().then(async () => {
     if (win) win.setIgnoreMouseEvents(!over);
   });
   // Где на окне сейчас остров (присылает index.html при изменении размера/положения).
+  // где сейчас курсор относительно окна острова — для проверки «мышь ушла, а остров остался открытым»
+  ipcMain.handle('cursor-in-win', () => {
+    try { if (!win || win.isDestroyed()) return null; const pt = screen.getCursorScreenPoint(), b = win.getBounds(); return { x: pt.x - b.x, y: pt.y - b.y }; } catch (e) { return null; }
+  });
   ipcMain.on('island-rect', (_e, r) => {
     if (r && isFinite(r.x) && isFinite(r.y) && isFinite(r.w) && isFinite(r.h)) islandRect = { x: +r.x, y: +r.y, w: +r.w, h: +r.h };
   });
@@ -1724,6 +1728,16 @@ app.whenReady().then(async () => {
     shell.openExternal('ms-windows-store://review/?ProductId=9NK4M2B1XW90')
       .catch(() => shell.openExternal('https://apps.microsoft.com/detail/9nk4m2b1xw90').catch(() => {}));
   });
+  // ---- LORE (партнёр): «История песни» для артистов, про которых есть страница на lore ----
+  // Список артистов LORE ведёт сам (файл island.json на его сайте); пока его нет — встроенный.
+  ipcMain.handle('lore-get', () => loreLoad());
+  ipcMain.on('lore-open', (_e, url) => {
+    const u = String(url || '');
+    if (!/^https:\/\/[a-z0-9.-]+\//i.test(u)) return;
+    shell.openExternal(u + (u.indexOf('?') >= 0 ? '&' : '?') + 'utm_source=island&utm_medium=app&utm_campaign=island_lore').catch((e) => log('lore open error: ' + e.message));
+    try { const st = JSON.parse(fs.readFileSync(dataPath('lore-clicks.json'), 'utf8')); st.n = (st.n || 0) + 1; fs.writeFileSync(dataPath('lore-clicks.json'), JSON.stringify(st)); }
+    catch (e) { try { fs.writeFileSync(dataPath('lore-clicks.json'), JSON.stringify({ n: 1 })); } catch (e2) {} }
+  });
   ipcMain.on('open-tg', () => { shell.openExternal('https://t.me/corzyyy').catch((e) => log('open tg error: ' + e.message)); });
   // Открыть лайкнутый трек: поиск по названию в сервисе, где он играл.
   ipcMain.handle('media-open-track', async (_e, t) => {
@@ -1813,6 +1827,52 @@ app.whenReady().then(async () => {
   // Диагностика: открыть консоль разработчика острова (посмотреть ошибки в консоли при багах).
   globalShortcut.register('Control+Alt+D', () => { if (win && !win.isDestroyed()) win.webContents.toggleDevTools(); });
 });
+
+// ---- LORE: список артистов (кэш на диске, обновление раз в 6 часов) ----
+const LORE_BASE = 'https://lore.edakorol051.chatgpt.site';
+const LORE_LIST_URL = LORE_BASE + '/island.json';
+// артисты, которые сейчас есть на LORE (ноябрь 2026); у OG Buda — отдельные «Истории песен»
+const LORE_BUILTIN = (() => {
+  const B = LORE_BASE + '/artist/og-buda/explore/?mode=';
+  const HOME = LORE_BASE + '/#universes';
+  return { artists: [
+    { name: 'OG Buda', aliases: ['ОГ Буда', 'OG Буда', 'Buda'], url: LORE_BASE + '/artist/og-buda/explore/', songs: { '6AM в Будапеште': B + 'songs&song=sixam', 'Здравствуйте': B + 'songs&song=zdravstvuyte', 'Для Тебя (Пусто)': B + 'songs&song=dlya-tebya', 'Старшие': B + 'songs&song=starshie', 'Бандит': B + 'songs&song=bandit', 'Крит': B + 'songs&song=krit', 'Это не любовь': B + 'songs&song=eto-ne-lyubov', 'На чиле': B + 'songs&song=na-chile', 'Строчки о Бывших': B + 'songs&song=strochki', 'Выше облаков': B + 'songs&song=vyshe-oblakov', 'Безысходность': B + 'songs&song=bezyshodnost' } },
+    { name: 'Josodo', aliases: ['Джосодо', 'Жосодо'], url: HOME },
+    { name: 'Egor Kreed', aliases: ['Егор Крид', 'Kreed', 'Creed'], url: HOME },
+    { name: 'Blockkid', aliases: ['Блоккид', 'Block Kid'], url: HOME }
+  ] };
+})();
+let loreData = null, loreAt = 0, loreBusy = null;
+function loreClean(d) {
+  const out = [];
+  const arr = d && Array.isArray(d.artists) ? d.artists : [];
+  for (const a of arr.slice(0, 500)) {
+    const url = String(a && a.url || '');
+    if (!a || !a.name || !/^https:\/\//i.test(url)) continue;
+    const songs = {};
+    if (a.songs && typeof a.songs === 'object') for (const k of Object.keys(a.songs).slice(0, 300)) { const su = String(a.songs[k] || ''); if (/^https:\/\//i.test(su)) songs[String(k).slice(0, 120)] = su; }
+    out.push({ name: String(a.name).slice(0, 80), aliases: Array.isArray(a.aliases) ? a.aliases.map((x) => String(x).slice(0, 80)).slice(0, 20) : [], url, songs });
+  }
+  return { artists: out };
+}
+function loreLoad() {
+  if (loreData && Date.now() - loreAt < 6 * 3600 * 1000) return Promise.resolve(loreData);
+  if (loreBusy) return loreBusy;
+  if (!loreData) { try { loreData = loreClean(JSON.parse(fs.readFileSync(dataPath('lore.json'), 'utf8'))); } catch (e) { loreData = loreClean(LORE_BUILTIN); } }
+  loreBusy = (async () => {
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+      const r = await net.fetch(LORE_LIST_URL, { signal: ctl.signal }); clearTimeout(tm);
+      if (r.ok) {
+        const d = loreClean(await r.json());
+        if (d.artists.length) { loreData = d; try { fs.writeFileSync(dataPath('lore.json'), JSON.stringify(d)); } catch (e) {} }
+      }
+    } catch (e) {}
+    loreAt = Date.now(); loreBusy = null;
+    return loreData;
+  })();
+  return loreBusy;
+}
 
 // ---- Мост микшера (mixer.ps1) ----
 let mixProc = null, mixBuf = '', mixRid = 0, mixIdle = null;

@@ -12,7 +12,15 @@ const os = require('os');
 const fs = require('fs');
 // username бота продаж без @ (см. tools/bot/README.txt). Пусто — «Купить» открывает личку автора.
 const BUY_BOT = 'IslandForWindowsBot';
-const LIC = require('./license').create(app.getPath('userData'));
+// В открытых исходниках на GitHub файла license.js нет (чтобы не раздавать проверку ключей) —
+// тогда остров запускается в бесплатном режиме: часы и плеер работают, Pro-функции закрыты.
+let LIC;
+try { LIC = require('./license').create(app.getPath('userData')); }
+catch (e) {
+  if (!e || e.code !== 'MODULE_NOT_FOUND' || String(e.message || '').indexOf('license') < 0) throw e;
+  const mid = require('crypto').createHash('sha256').update(require('os').hostname() + '|' + (process.env.USERNAME || '')).digest('hex').slice(0, 16).toUpperCase().replace(/(.{4})(?=.)/g, '$1-');
+  LIC = { status: () => ({ pro: false, open: true }), machine: () => mid, currentKey: () => '', revoke: () => {}, activate: () => ({ ok: false, error: 'invalid' }) };
+}
 // Серверная проверка ключа (тот же Cloudflare Worker, что и бот продаж) — защита от локального
 // взлома license.js: если ключ отозван автором через /revoke в боте, Pro снимется в течение суток
 // у всех, кто не отключил себе интернет совсем.
